@@ -32,6 +32,23 @@ This board has no TX-enable pins, so `main_tx_enable_pin` and `hmi_tx_enable_pin
 
 Because ESPHome's public UART API does not expose the physical RX/TX GPIO numbers of a `UARTComponent`, the pins are specified twice: once in the native `uart:` blocks and once under `aquamqtt:`. Both must match.
 
+### Original AquaMQTT board with Arduino Nano ESP32
+
+The component also runs on the original [tspopp/AquaMQTT](https://github.com/tspopp/AquaMQTT) board (rev 1.0 and rev 2.0) with an Arduino Nano ESP32. Use `aquamqtt-mitm-nano-esp32.yaml` for this hardware. The GPIO numbers are the same as above; the Nano pin names are:
+
+| Signal         | Nano pin | GPIO   |
+|----------------|----------|--------|
+| MAIN RX        | D2       | GPIO5  |
+| MAIN TX        | D3       | GPIO6  |
+| HMI RX         | D4       | GPIO7  |
+| HMI TX         | D5       | GPIO8  |
+| MAIN TX enable | D6       | GPIO9  |
+| HMI TX enable  | D7       | GPIO10 |
+
+Board rev 2.0 uses two SN74LVC2T45 level shifters whose direction is switched by the TX-enable pins, so `main_tx_enable_pin` and `hmi_tx_enable_pin` must be set. On rev 1.0 these pins are not connected and setting them does no harm, so the same YAML works for both revisions.
+
+To flash the Nano ESP32 over USB for the first time, put it in ROM bootloader mode: connect `B1` to `GND`, press reset, then remove the connection. Later updates can be done over the air.
+
 ### Listener or man-in-the-middle: PSTRH bridge
 
 The `PSTRH` bridge (jumper) on the board must match the mode in your YAML:

@@ -1,0 +1,340 @@
+# AquaMQTT ported to ESPHome - Man-in-the-middle mode
+# for the original tspopp/AquaMQTT board (rev 1.0 or rev 2.0) with an Arduino Nano ESP32
+#
+# Pin mapping (same as Configuration.h of the original firmware):
+#   Nano pin | GPIO   | signal
+#   D2       | GPIO5  | MAIN RX
+#   D3       | GPIO6  | MAIN TX
+#   D4       | GPIO7  | HMI RX
+#   D5       | GPIO8  | HMI TX
+#   D6       | GPIO9  | MAIN TX enable (rev 2.0 only, harmless on rev 1.0)
+#   D7       | GPIO10 | HMI TX enable  (rev 2.0 only, harmless on rev 1.0)
+#
+# The ESP sits between the HMI (display) and the main controller on two separate one-wire buses:
+#   - reads 194 from the HMI, forwards it (with overrides) to the main controller
+#   - reads 193/67/74/217 from the main controller, forwards them (with PV icon overrides) to the HMI
+
+substitutions:
+  name: aquamqtt
+  friendly_name: WP boiler
+
+esphome:
+  name: ${name}
+  friendly_name: ${friendly_name}
+
+esp32:
+  board: arduino_nano_esp32
+  variant: esp32s3
+  flash_size: 16MB
+  framework:
+    type: esp-idf
+
+external_components:
+  - source:
+      type: git
+      url: https://github.com/fonske/esphome_atlantic_V3_V4
+      ref: main
+    components: [aquamqtt]
+    refresh: 1d
+
+logger:
+
+# reboot_timeout 0s: in MITM mode the ESP sits between the display and the main controller. It must not
+# reboot (interrupting the bus and dropping all overrides) just because Home Assistant or Wi-Fi is away.
+api:
+  encryption:
+    key: !secret api_encryption_key
+  reboot_timeout: 0s
+
+ota:
+  - platform: esphome
+    password: !secret ota_password
+
+wifi:
+  ssid: !secret wifi_ssid
+  password: !secret wifi_password
+  reboot_timeout: 0s
+  # fallback hotspot when the normal Wi-Fi cannot be reached
+  ap:
+    ssid: AquaMQTT V3/V4 Setup
+    password: !secret fallback_ap_password
+
+captive_portal:
+
+globals:
+  - id: main_last_rx
+    type: uint32_t
+    initial_value: "0"
+  - id: hmi_last_rx
+    type: uint32_t
+    initial_value: "0"
+
+# Replaces the NTP + RTC handler of the original firmware. The HMI clock is overridden with this time.
+time:
+  - platform: homeassistant
+    id: ha_time
+    timezone: Europe/Amsterdam
+
+uart:
+  - id: uart_main          # towards the main controller (Serial2 in the original firmware)
+    rx_pin: GPIO5
+    tx_pin: GPIO6
+    baud_rate: 9550
+    stop_bits: 2           # use 1 for e.g. Thermor Aeromax 5 (original issue #80)
+    rx_buffer_size: 512
+  - id: uart_hmi           # towards the HMI / display (Serial1 in the original firmware)
+    rx_pin: GPIO7
+    tx_pin: GPIO8
+    baud_rate: 9550
+    stop_bits: 2
+    rx_buffer_size: 512
+
+aquamqtt:
+  id: aqua
+  mode: MITM
+  main_uart_id: uart_main
+  hmi_uart_id: uart_hmi
+  main_tx_enable_pin: GPIO9     # direction pin of the SN74LVC2T45 on board rev 2.0
+  hmi_tx_enable_pin: GPIO10
+  time_id: ha_time
+  override_time: true
+  max_water_temperature: 62     # used by BOOST and the PV modes
+  absence_water_temperature: 20 # used by ABSENCE
+  update_interval: 5s           # statistics / override state
+
+sensor:
+  - platform: aquamqtt
+    water_temperature:
+      name: Water temperature
+      filters:
+        - delta: 0.2          # replaces the Kalman filter of the original firmware
+    water_temperature_lower:
+      name: Water temperature lower
+    water_temperature_upper:
+      name: Water temperature upper
+    supply_air_temperature:
+      name: Supply air temperature
+      filters:
+        - delta: 0.2
+    evaporator_upper_air_temperature:
+      name: Evaporator upper air temperature
+      filters:
+        - delta: 0.2
+    evaporator_lower_air_temperature:
+      name: Evaporator lower air temperature
+      filters:
+        - delta: 0.2
+    compressor_outlet_temperature:
+      name: Compressor outlet temperature
+      filters:
+        - delta: 0.2
+    fan_pwm:
+      name: Fan PWM
+    error_code:
+      name: Error code
+    water_temperature_target:
+      name: Target water temperature
+    total_heat_pump_hours:
+      name: Heat pump hours
+    total_heating_element_hours:
+      name: Heating element hours
+    total_hours:
+      name: Total hours
+    total_energy:
+      name: Total energy
+    power_heat_pump:
+      name: Heat pump power
+    power_heating_element:
+      name: Heating element power
+    power_total:
+      name: Total power
+    total_water_production:
+      name: Water production
+    voltage_grid:
+      name: Grid voltage
+    amperage:
+      name: Current
+    setting_min_target_temperature:
+      name: Min target temperature
+    setting_legionella_temperature:
+      name: Legionella temperature
+    setting_heat_element_wattage:
+      name: Heating element wattage
+    setting_boiler_capacity:
+      name: Boiler capacity
+    anti_legionella_per_month:
+      name: Anti legionella cycles per month
+    # the 'handled' counters also feed the bus monitoring binary sensors below
+    stats_hmi_msg_handled:
+      name: HMI messages handled
+      on_value:
+        - lambda: id(hmi_last_rx) = millis();
+    stats_hmi_msg_crc_fail:
+      name: HMI CRC errors
+    stats_hmi_msg_sent:
+      name: HMI messages sent
+    stats_main_msg_handled:
+      name: Main messages handled
+      on_value:
+        - lambda: id(main_last_rx) = millis();
+    stats_main_msg_crc_fail:
+      name: Main CRC errors
+    stats_main_msg_sent:
+      name: Main messages sent
+
+binary_sensor:
+  - platform: aquamqtt
+    heat_pump:
+      name: Heat pump
+    heating_element:
+      name: Heating element
+    ext_boiler:
+      name: External boiler
+    fan:
+      name: Fan
+    defrost:
+      name: Defrost
+    pv:
+      name: PV
+    solar:
+      name: Solar
+  # Bus monitoring: when one side stops talking, the last received frame keeps being replayed to the
+  # other side (same behaviour as the original firmware). These sensors make that visible.
+  - platform: template
+    name: Main controller communication
+    device_class: connectivity
+    entity_category: diagnostic
+    lambda: |-
+      return id(main_last_rx) != 0 && millis() - id(main_last_rx) < 60000;
+  - platform: template
+    name: HMI communication
+    device_class: connectivity
+    entity_category: diagnostic
+    lambda: |-
+      return id(hmi_last_rx) != 0 && millis() - id(hmi_last_rx) < 60000;
+
+text_sensor:
+  - platform: aquamqtt
+    operation_mode:
+      name: Operation mode
+    operation_type:
+      name: Operation type
+    timer_window_a:
+      name: Timer window A
+    timer_window_b:
+      name: Timer window B
+    installation_config:
+      name: Installation
+    test_mode:
+      name: Test mode
+    setup_state:
+      name: Setup state
+    time:
+      name: Heat pump time
+      filters:
+        # the heat pump sends its time every second; publish it at most once a minute
+        - lambda: |-
+            static uint32_t last = 0;
+            if (last != 0 && millis() - last < 60000) return {};
+            last = millis();
+            return x;
+    date:
+      name: Heat pump date
+    boiler_brand:
+      name: Brand
+    protocol_version:
+      name: Protocol
+    override_mode:
+      name: Override mode
+    active_overrides:
+      name: Active overrides
+    last_error:
+      name: Last error report
+
+# --- controls (MITM only) ---
+select:
+  - platform: aquamqtt
+    operation_mode:
+      name: Set operation mode
+    operation_type:
+      name: Set operation type
+    installation_config:
+      name: Set installation
+    fan_exhaust_config:
+      name: Set exhaust fan
+    airduct_config:
+      name: Set air duct
+
+number:
+  - platform: aquamqtt
+    water_temperature_target:
+      name: Set target water temperature
+      min_value: 43
+      max_value: 62
+
+switch:
+  - platform: aquamqtt
+    heating_element_enabled:
+      name: Allow heating element
+    emergency_mode:
+      name: Emergency mode
+    pv_mode_heat_pump:
+      name: PV mode heat pump
+      restore_mode: RESTORE_DEFAULT_OFF
+    pv_mode_heat_element:
+      name: PV mode heating element
+      restore_mode: RESTORE_DEFAULT_OFF
+
+button:
+  - platform: aquamqtt
+    reset_overrides:
+      name: Reset overrides
+  # release a single override (original firmware: empty payload on the ctrl topic)
+  - platform: template
+    name: Release operation mode override
+    entity_category: config
+    on_press:
+      - lambda: id(aqua).proxy()->set_operation_mode(std::nullopt);
+  - platform: template
+    name: Release operation type override
+    entity_category: config
+    on_press:
+      - lambda: id(aqua).proxy()->set_operation_type(std::nullopt);
+  - platform: template
+    name: Release target water temperature override
+    entity_category: config
+    on_press:
+      - lambda: id(aqua).proxy()->set_water_temp_target(std::nullopt);
+  - platform: template
+    name: Release heating element override
+    entity_category: config
+    on_press:
+      - lambda: id(aqua).proxy()->set_heating_element_enabled(std::nullopt);
+  - platform: template
+    name: Release emergency mode override
+    entity_category: config
+    on_press:
+      - lambda: id(aqua).proxy()->set_emergency_mode_enabled(std::nullopt);
+  - platform: template
+    name: Release installation override
+    entity_category: config
+    on_press:
+      - lambda: id(aqua).proxy()->set_installation_mode(std::nullopt);
+  - platform: template
+    name: Release exhaust fan override
+    entity_category: config
+    on_press:
+      - lambda: id(aqua).proxy()->set_fan_exhaust_mode(std::nullopt);
+  - platform: template
+    name: Release air duct override
+    entity_category: config
+    on_press:
+      - lambda: id(aqua).proxy()->set_airduct_config(std::nullopt);
+
+climate:
+  - platform: aquamqtt
+    name: Water heater
+    visual:
+      min_temperature: 43
+      max_temperature: 61
+      temperature_step: 1
