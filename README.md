@@ -58,11 +58,18 @@ The `PSTRH` bridge (jumper) on the board must match the mode in your YAML:
 | Bridged | Listener (read only) | `aquamqtt-listener.yaml` |
 | Open (bridge removed) | Man-in-the-middle (read and control) | `aquamqtt-mitm.yaml` |
 
-## Wi-Fi provisioning
+## Wi-Fi and security
 
-The example has no fixed Wi-Fi SSID or password. Instead, it starts an ESPHome fallback access point named `AquaMQTT V3/V4 Setup`. With `captive_portal:` enabled, connect to that hotspot and enter your real Wi-Fi credentials in the portal.
+The examples read all credentials from `secrets.yaml`. Copy `secrets.example.yaml` to `secrets.yaml` and fill in your own values:
 
-Change the hotspot and OTA passwords before installing the device.
+- `wifi_ssid` / `wifi_password`: your Wi-Fi network.
+- `fallback_ap_password`: password of the fallback hotspot `AquaMQTT V3/V4 Setup`. The device starts this hotspot when it cannot reach your Wi-Fi; with `captive_portal:` enabled you can then enter new Wi-Fi credentials. Anyone who knows this password can do the same, so pick your own.
+- `ota_password`: required for over-the-air updates.
+- `api_encryption_key`: encrypts the connection with Home Assistant. Generate one with `openssl rand -base64 32`.
+
+In MITM mode this device can change the settings of your water heater, so do not run it without API encryption and an OTA password.
+
+The MITM examples set `reboot_timeout: 0s` for `api:` and `wifi:`. By default ESPHome reboots after 15 minutes without a Home Assistant or Wi-Fi connection; in MITM mode every reboot interrupts the bus between display and main controller and drops all active overrides.
 
 ## Using it from GitHub
 
