@@ -1,0 +1,211 @@
+blueprint:
+  name: AquaMQTT (ESPHome) - notifications / meldingen
+  description: >-
+    Sends a notification when the heat pump water heater reports an error code, when the ESPHome
+    AquaMQTT device loses communication with the main controller or the display, when the device goes
+    offline, and when the last legionella cycle is too long ago.
+    Stuurt een melding bij een foutcode, bij wegvallende communicatie met hoofdprint of display,
+    als het apparaat offline gaat en als de laatste legionellacyclus te lang geleden is.
+  domain: automation
+  author: ngommers
+  source_url: https://github.com/ngommers/esphome_atlantic_V3_V4/blob/packages/blueprints/automation/aquamqtt_notifications.yaml
+  homeassistant:
+    min_version: "2024.10.0"
+  input:
+    entities:
+      name: Entities / entiteiten
+      icon: mdi:water-boiler
+      input:
+        error_code:
+          name: Error code / Foutcode
+          selector:
+            entity:
+              filter:
+                - integration: esphome
+                  domain: sensor
+        error_description:
+          name: Error description / Foutomschrijving
+          selector:
+            entity:
+              filter:
+                - integration: esphome
+                  domain: sensor
+        comm_main:
+          name: Main controller communication / Communicatie hoofdprint
+          selector:
+            entity:
+              filter:
+                - integration: esphome
+                  domain: binary_sensor
+                  device_class: connectivity
+        comm_hmi:
+          name: HMI communication / Communicatie display
+          selector:
+            entity:
+              filter:
+                - integration: esphome
+                  domain: binary_sensor
+                  device_class: connectivity
+        legionella_overdue:
+          name: Legionella cycle overdue / Legionellacyclus te lang geleden
+          selector:
+            entity:
+              filter:
+                - integration: esphome
+                  domain: binary_sensor
+                  device_class: problem
+    notification:
+      name: Notification / melding
+      icon: mdi:bell
+      input:
+        notify_devices:
+          name: Phones / telefoons
+          description: Devices with the Home Assistant app. Leave empty for none.
+          default: []
+          selector:
+            device:
+              multiple: true
+              filter:
+                - integration: mobile_app
+        persistent:
+          name: Also show in Home Assistant / ook in Home Assistant tonen
+          description: Creates a persistent notification in the Home Assistant sidebar.
+          default: true
+          selector:
+            boolean:
+        language:
+          name: Language / taal
+          default: nl
+          selector:
+            select:
+              options:
+                - label: Nederlands
+                  value: nl
+                - label: English
+                  value: en
+        comm_delay:
+          name: Communication loss delay / wachttijd communicatieverlies
+          description: How long communication must be lost before a notification is sent.
+          default:
+            minutes: 2
+          selector:
+            duration:
+        offline_delay:
+          name: Offline delay / wachttijd offline
+          description: How long the device must be unavailable before a notification is sent.
+          default:
+            minutes: 10
+          selector:
+            duration:
+
+mode: queued
+max: 10
+
+triggers:
+  - trigger: state
+    entity_id: !input error_code
+    not_to:
+      - unknown
+      - unavailable
+    id: error
+  - trigger: state
+    entity_id: !input comm_main
+    to: "off"
+    for: !input comm_delay
+    id: comm_main_lost
+  - trigger: state
+    entity_id: !input comm_main
+    from: "off"
+    to: "on"
+    id: comm_main_restored
+  - trigger: state
+    entity_id: !input comm_hmi
+    to: "off"
+    for: !input comm_delay
+    id: comm_hmi_lost
+  - trigger: state
+    entity_id: !input comm_hmi
+    from: "off"
+    to: "on"
+    id: comm_hmi_restored
+  - trigger: state
+    entity_id: !input comm_main
+    to: unavailable
+    for: !input offline_delay
+    id: offline
+  - trigger: state
+    entity_id: !input legionella_overdue
+    from: "off"
+    to: "on"
+    id: legionella
+
+variables:
+  language: !input language
+  notify_devices: !input notify_devices
+  persistent: !input persistent
+  error_code_entity: !input error_code
+  error_description_entity: !input error_description
+
+conditions:
+  # An error code that did not change (e.g. after a restart of Home Assistant or the device) is not news.
+  - condition: or
+    conditions:
+      - condition: not
+        conditions:
+          - condition: trigger
+            id: error
+      - condition: template
+        value_template: >-
+          {{ trigger.from_state is not none
+             and trigger.from_state.state not in ['unknown', 'unavailable']
+             and (trigger.from_state.state | float(0)) != (trigger.to_state.state | float(0)) }}
+
+actions:
+  # The description is published right after the code; give it a moment to arrive.
+  - delay:
+      seconds: 3
+  - variables:
+      code: "{{ states(error_code_entity) | float(0) | int }}"
+      description: "{{ states(error_description_entity) }}"
+      texts:
+        nl:
+          title: Warmtepompboiler
+          error: "Foutcode {{ states(error_code_entity) | float(0) | int }}: {{ states(error_description_entity) }}"
+          error_cleared: De foutmelding is verdwenen (foutcode 0).
+          comm_main_lost: Geen communicatie meer met de hoofdprint van de warmtepompboiler.
+          comm_main_restored: De communicatie met de hoofdprint is hersteld.
+          comm_hmi_lost: Geen communicatie meer met het display van de warmtepompboiler.
+          comm_hmi_restored: De communicatie met het display is hersteld.
+          offline: Het AquaMQTT-apparaat is niet bereikbaar. Display en hoofdprint kunnen dan niet met elkaar praten.
+          legionella: De laatste legionellacyclus is te lang geleden. Verwarm het water tot boven de ingestelde drempel.
+        en:
+          title: Heat pump water heater
+          error: "Error code {{ states(error_code_entity) | float(0) | int }}: {{ states(error_description_entity) }}"
+          error_cleared: The error has cleared (error code 0).
+          comm_main_lost: No more communication with the main controller of the water heater.
+          comm_main_restored: Communication with the main controller is restored.
+          comm_hmi_lost: No more communication with the display of the water heater.
+          comm_hmi_restored: Communication with the display is restored.
+          offline: The AquaMQTT device is unreachable. The display and main controller cannot talk to each other.
+          legionella: The last legionella cycle is too long ago. Heat the water above the configured threshold.
+  - variables:
+      key: "{{ 'error_cleared' if trigger.id == 'error' and code == 0 else trigger.id }}"
+  - variables:
+      title: "{{ texts[language].title }}"
+      message: "{{ texts[language][key] }}"
+  - if:
+      - condition: template
+        value_template: "{{ persistent }}"
+    then:
+      - action: persistent_notification.create
+        data:
+          title: "{{ title }}"
+          message: "{{ message }}"
+          notification_id: "aquamqtt_{{ key }}"
+  - repeat:
+      for_each: "{{ notify_devices }}"
+      sequence:
+        - action: "notify.mobile_app_{{ device_attr(repeat.item, 'name') | slugify }}"
+          data:
+            title: "{{ title }}"
+            message: "{{ message }}"
