@@ -1,0 +1,19 @@
+# Extra entiteiten voor toestellen met het ODYSSEE-protocol
+# Volgens de apparatenlijst van AquaMQTT o.a.: Atlantic Odyssee Pi, Thermor Aeromax RT5+.
+# Dit protocol geeft geen foutcode door in het statusbericht; fouten zijn alleen zichtbaar
+# via "Laatste foutrapport".
+
+sensor:
+  - platform: aquamqtt
+    compressor_outlet_temperature:
+      name: ${n_compressor_outlet}
+      filters:
+        - delta: 0.2
+    water_temperature_lower:
+      name: ${n_water_temperature_lower}
+    water_temperature_upper:
+      name: ${n_water_temperature_upper}
+    voltage_grid:
+      name: ${n_voltage_grid}
+    amperage:
+      name: ${n_amperage}

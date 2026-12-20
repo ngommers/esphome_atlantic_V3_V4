@@ -1,0 +1,43 @@
+# Alle entiteiten van alle protocollen tegelijk: om te ontdekken wat een toestel werkelijk rapporteert.
+# Entiteiten die het toestel niet kent, blijven "Onbekend". Kies daarna legacy, next of odyssee.
+
+packages:
+  legacy: !include legacy.yaml
+
+sensor:
+  - platform: aquamqtt
+    # alleen NEXT en ODYSSEE
+    compressor_outlet_temperature:
+      name: ${n_compressor_outlet}
+      filters:
+        - delta: 0.2
+    # alleen NEXT
+    diag_air_temperature_max:
+      name: ${n_diag_air_max}
+    diag_air_temperature_min:
+      name: ${n_diag_air_min}
+    diag_evaporator_upper_temperature_max:
+      name: ${n_diag_evap_upper_max}
+    diag_evaporator_upper_temperature_min:
+      name: ${n_diag_evap_upper_min}
+    diag_evaporator_lower_temperature_max:
+      name: ${n_diag_evap_lower_max}
+    diag_evaporator_lower_temperature_min:
+      name: ${n_diag_evap_lower_min}
+    diag_compressor_temperature_max:
+      name: ${n_diag_compressor_max}
+    diag_compressor_temperature_min:
+      name: ${n_diag_compressor_min}
+    diag_water_temperature_max:
+      name: ${n_diag_water_max}
+    diag_water_temperature_min:
+      name: ${n_diag_water_min}
+    # alleen ODYSSEE
+    water_temperature_lower:
+      name: ${n_water_temperature_lower}
+    water_temperature_upper:
+      name: ${n_water_temperature_upper}
+    voltage_grid:
+      name: ${n_voltage_grid}
+    amperage:
+      name: ${n_amperage}

@@ -1,0 +1,83 @@
+# Extra entiteiten voor toestellen met het NEXT-protocol
+# Volgens de apparatenlijst van AquaMQTT o.a.: Atlantic Explorer 270/V3,
+# Austria Email BWWP 200 WT, Windhager AquaWIN Air 2.
+# Dit protocol geeft geen foutcode door in het statusbericht; fouten zijn alleen zichtbaar
+# via "Laatste foutrapport".
+
+sensor:
+  - platform: aquamqtt
+    compressor_outlet_temperature:
+      name: ${n_compressor_outlet}
+      filters:
+        - delta: 0.2
+    diag_air_temperature_max:
+      name: ${n_diag_air_max}
+    diag_air_temperature_min:
+      name: ${n_diag_air_min}
+    diag_evaporator_upper_temperature_max:
+      name: ${n_diag_evap_upper_max}
+    diag_evaporator_upper_temperature_min:
+      name: ${n_diag_evap_upper_min}
+    diag_evaporator_lower_temperature_max:
+      name: ${n_diag_evap_lower_max}
+    diag_evaporator_lower_temperature_min:
+      name: ${n_diag_evap_lower_min}
+    diag_compressor_temperature_max:
+      name: ${n_diag_compressor_max}
+    diag_compressor_temperature_min:
+      name: ${n_diag_compressor_min}
+    diag_water_temperature_max:
+      name: ${n_diag_water_max}
+    diag_water_temperature_min:
+      name: ${n_diag_water_min}
+
+binary_sensor:
+  - platform: aquamqtt
+    pv:
+      name: ${n_pv}
+    solar:
+      name: ${n_solar}
+    heating_element_enabled:
+      name: ${n_heating_element_allowed}
+    pv_input_activated:
+      name: ${n_pv_input_activated}
+
+text_sensor:
+  - platform: aquamqtt
+    timer_window_a:
+      name: ${n_timer_a}
+    timer_window_b:
+      name: ${n_timer_b}
+    installation_config:
+      name: ${n_installation}
+    fan_exhaust_config:
+      name: ${n_fan_exhaust}
+
+select:
+  - platform: aquamqtt
+    installation_config:
+      name: ${n_set_installation}
+    fan_exhaust_config:
+      name: ${n_set_fan_exhaust}
+
+switch:
+  - platform: aquamqtt
+    heating_element_enabled:
+      name: ${n_allow_heating_element}
+
+button:
+  - platform: template
+    name: ${n_release_heating_element}
+    entity_category: config
+    on_press:
+      - lambda: id(aqua).proxy()->set_heating_element_enabled(std::nullopt);
+  - platform: template
+    name: ${n_release_installation}
+    entity_category: config
+    on_press:
+      - lambda: id(aqua).proxy()->set_installation_mode(std::nullopt);
+  - platform: template
+    name: ${n_release_fan_exhaust}
+    entity_category: config
+    on_press:
+      - lambda: id(aqua).proxy()->set_fan_exhaust_mode(std::nullopt);

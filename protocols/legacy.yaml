@@ -1,0 +1,149 @@
+# Extra entiteiten voor toestellen met het LEGACY-protocol
+# Volgens de apparatenlijst van AquaMQTT o.a.: Atlantic Explorer V4, Atlantic Calypso,
+# Austria Email Explorer Evo 2, Thermor Aeromax 5, Windhager AquaWIN Air 3.
+
+sensor:
+  - platform: aquamqtt
+    error_code:
+      name: ${n_error_code}
+      id: error_code_sensor
+      on_value:
+        - lambda: |-
+            // Texts come from the language file (lang/). Source: Atlantic Explorer manual, chapter
+            // "Display of error codes"; 15 is not in that table (known as: clock not set).
+            // The bus only carries the main number: 22.1/22.2 arrive as 22, W.30.1-3 as 30.
+            const int code = (int) x;
+            const char *text;
+            switch (code) {
+              case 0:
+                text = "${e_0}";
+                break;
+              case 3:
+                text = "${e_3}";
+                break;
+              case 7:
+                text = "${e_7}";
+                break;
+              case 9:
+                text = "${e_9}";
+                break;
+              case 15:
+                text = "${e_15}";
+                break;
+              case 21:
+                text = "${e_21}";
+                break;
+              case 22:
+                text = "${e_22}";
+                break;
+              case 25:
+                text = "${e_25}";
+                break;
+              case 28:
+                text = "${e_28}";
+                break;
+              case 30:
+                text = "${e_30}";
+                break;
+              default:
+                text = nullptr;
+                break;
+            }
+            if (text != nullptr) {
+              id(error_description).publish_state(text);
+            } else {
+              id(error_description).publish_state("${e_unknown_prefix}" + to_string(code) + "${e_unknown_suffix}");
+            }
+    total_hours:
+      name: ${n_total_hours}
+    power_heat_pump:
+      name: ${n_power_heat_pump}
+    power_heating_element:
+      name: ${n_power_heating_element}
+    total_water_production:
+      name: ${n_water_production}
+    setting_min_target_temperature:
+      name: ${n_min_target_temperature}
+    setting_legionella_temperature:
+      name: ${n_legionella_temperature}
+    setting_heat_element_wattage:
+      name: ${n_heat_element_wattage}
+    setting_boiler_capacity:
+      name: ${n_boiler_capacity}
+    setting_fan_pwm_1:
+      name: ${n_fan_pwm_1}
+    setting_fan_pwm_2:
+      name: ${n_fan_pwm_2}
+    setting_fan_pwm_3:
+      name: ${n_fan_pwm_3}
+
+binary_sensor:
+  - platform: aquamqtt
+    pv:
+      name: ${n_pv}
+    solar:
+      name: ${n_solar}
+    capability_heat_exchanger:
+      name: ${n_cap_heat_exchanger}
+    capability_circulation:
+      name: ${n_cap_circulation}
+    capability_pv_input:
+      name: ${n_cap_pv_input}
+    capability_communication:
+      name: ${n_cap_communication}
+    capability_anti_dry_heating:
+      name: ${n_cap_anti_dry_heating}
+    heating_element_enabled:
+      name: ${n_heating_element_allowed}
+    pv_input_activated:
+      name: ${n_pv_input_activated}
+
+text_sensor:
+  - platform: aquamqtt
+    timer_window_a:
+      name: ${n_timer_a}
+    timer_window_b:
+      name: ${n_timer_b}
+    installation_config:
+      name: ${n_installation}
+    fan_exhaust_config:
+      name: ${n_fan_exhaust}
+    test_mode:
+      name: ${n_test_mode}
+    setup_state:
+      name: ${n_setup_state}
+    boiler_brand:
+      name: ${n_brand}
+  - platform: template
+    name: ${n_error_description}
+    id: error_description
+    icon: mdi:alert-circle-outline
+
+select:
+  - platform: aquamqtt
+    installation_config:
+      name: ${n_set_installation}
+    fan_exhaust_config:
+      name: ${n_set_fan_exhaust}
+
+switch:
+  - platform: aquamqtt
+    heating_element_enabled:
+      name: ${n_allow_heating_element}
+
+button:
+  - platform: template
+    name: ${n_release_heating_element}
+    entity_category: config
+    on_press:
+      - lambda: id(aqua).proxy()->set_heating_element_enabled(std::nullopt);
+  - platform: template
+    name: ${n_release_installation}
+    entity_category: config
+    on_press:
+      - lambda: id(aqua).proxy()->set_installation_mode(std::nullopt);
+  - platform: template
+    name: ${n_release_fan_exhaust}
+    entity_category: config
+    on_press:
+      - lambda: id(aqua).proxy()->set_fan_exhaust_mode(std::nullopt);
