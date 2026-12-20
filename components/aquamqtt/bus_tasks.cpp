@@ -7,6 +7,13 @@ namespace aquamqtt {
 
 static constexpr uint32_t STATS_INTERVAL_MS = 1000;
 
+// Everything we transmit on the one-wire bus is echoed back on our own RX line. The UART driver only hands
+// received bytes over once its FIFO threshold is reached or the line has been idle for the RX timeout
+// (2 symbols, ~2.3 ms at 9550 baud). Flushing the read buffer right after the transmission therefore misses
+// the last few echoed bytes; they arrive a moment later, end up in front of the next real frame and delay
+// its processing until the frame buffer overflows. Wait for the tail before flushing.
+static constexpr uint32_t ECHO_SETTLE_MS = 5;
+
 #if CONFIG_FREERTOS_UNICORE
 static constexpr BaseType_t BUS_TASK_CORE = 0;
 #else
@@ -51,6 +58,11 @@ void BusTask::flush_read_buffer_() {
   uint8_t b;
   while (this->uart_->available() > 0)
     this->uart_->read_byte(&b);
+}
+
+void BusTask::drain_echo_() {
+  vTaskDelay(pdMS_TO_TICKS(ECHO_SETTLE_MS));
+  this->flush_read_buffer_();
 }
 
 void BusTask::tx_begin_() {
@@ -115,7 +127,7 @@ void ControllerTask::loop_() {
           (a == msg::MAIN_MESSAGE_IDENTIFIER && b == msg::ERROR_MESSAGE_IDENTIFIER) ||
           (a == msg::EXTRA_MESSAGE_IDENTIFIER && b == msg::MAIN_MESSAGE_IDENTIFIER)) {
         this->send_message_194_();
-        this->flush_read_buffer_();
+        this->drain_echo_();
         this->sequence_.clear();
         continue;
       }
@@ -175,7 +187,7 @@ void HMITask::loop_() {
       this->state_machine_ = HMITaskState::SLEEP_67;
       this->last_message_sent_ = millis();
       this->send_simple_(msg::ENERGY_MESSAGE_IDENTIFIER);
-      this->flush_read_buffer_();
+      this->drain_echo_();
       break;
     case HMITaskState::SLEEP_67:
       this->await_state_change_to_(odyssee ? HMITaskState::SEND_217 : HMITaskState::SEND_193, perform);
@@ -184,7 +196,7 @@ void HMITask::loop_() {
       this->state_machine_ = HMITaskState::SLEEP_74POST;
       this->last_message_sent_ = millis();
       this->send_message_74_();
-      this->flush_read_buffer_();
+      this->drain_echo_();
       break;
     case HMITaskState::SLEEP_74POST:
       this->await_state_change_to_(HMITaskState::SEND_67, perform);
@@ -193,7 +205,7 @@ void HMITask::loop_() {
       this->state_machine_ = HMITaskState::SLEEP_193;
       this->last_message_sent_ = millis();
       this->send_simple_(msg::MAIN_MESSAGE_IDENTIFIER);
-      this->flush_read_buffer_();
+      this->drain_echo_();
       break;
     case HMITaskState::SLEEP_193:
       this->await_state_change_to_(odyssee ? HMITaskState::REQUEST_194 : HMITaskState::SEND_74PRE, perform);
@@ -202,7 +214,7 @@ void HMITask::loop_() {
       this->state_machine_ = HMITaskState::SLEEP_217;
       this->last_message_sent_ = millis();
       this->send_simple_(msg::EXTRA_MESSAGE_IDENTIFIER);
-      this->flush_read_buffer_();
+      this->drain_echo_();
       break;
     case HMITaskState::SLEEP_217:
       this->await_state_change_to_(HMITaskState::SEND_193, perform);
@@ -211,7 +223,7 @@ void HMITask::loop_() {
       this->state_machine_ = HMITaskState::SLEEP_74PRE;
       this->last_message_sent_ = millis();
       this->send_message_74_();
-      this->flush_read_buffer_();
+      this->drain_echo_();
       break;
     case HMITaskState::SLEEP_74PRE:
       this->await_state_change_to_(HMITaskState::REQUEST_194, perform);

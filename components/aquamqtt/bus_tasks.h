@@ -29,6 +29,8 @@ class BusTask {
 
   void publish_stats_(bool force = false);
   void flush_read_buffer_();
+  /// wait until the echo of our own transmission has fully arrived, then drop it
+  void drain_echo_();
   void tx_begin_();
   void tx_end_();
   /// write [frame_id] + payload + checksum
