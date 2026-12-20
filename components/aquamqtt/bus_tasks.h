@@ -104,6 +104,7 @@ class HMITask : public BusTask {
   msg::ProtocolVersion version_{msg::PROTOCOL_UNKNOWN};
   uint32_t last_message_sent_{0};
   uint8_t last_emitted_request_id_{UINT8_MAX};
+  bool expect_request_echo_{false};
 };
 
 }  // namespace aquamqtt

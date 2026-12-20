@@ -165,6 +165,13 @@ void HMITask::loop_() {
   while (this->uart_->available() > 0) {
     if (!this->uart_->read_byte(&b))
       break;
+    if (this->expect_request_echo_) {
+      // The first byte after our 194 request is either its echo (194) or, if the echo was already
+      // flushed or the board does not echo, the length byte of the HMI's answer, which is never 194.
+      this->expect_request_echo_ = false;
+      if (b == msg::HMI_MESSAGE_IDENTIFIER)
+        continue;
+    }
     this->buffer_.push_byte(b);
   }
 
@@ -179,6 +186,8 @@ void HMITask::loop_() {
       this->flush_read_buffer_();
       // make sure 194 is in the frame buffer before the actual data arrives
       this->buffer_.push_byte(msg::HMI_MESSAGE_IDENTIFIER);
+      // the echo of the request usually arrives after the flush above (UART RX timeout): skip it once
+      this->expect_request_echo_ = true;
       break;
     case HMITaskState::SLEEP_194:
       this->await_state_change_to_(odyssee ? HMITaskState::SEND_74POST : HMITaskState::SEND_67, perform);
