@@ -1,0 +1,83 @@
+# Extra entiteiten voor toestellen met het NEXT-protocol
+# Volgens de apparatenlijst van AquaMQTT o.a.: Atlantic Explorer 270/V3,
+# Austria Email BWWP 200 WT, Windhager AquaWIN Air 2.
+# Dit protocol geeft geen foutcode door in het statusbericht; fouten zijn alleen zichtbaar
+# via "Laatste foutrapport".
+
+sensor:
+  - platform: aquamqtt
+    compressor_outlet_temperature:
+      name: Compressoruitlaattemperatuur
+      filters:
+        - delta: 0.2
+    diag_air_temperature_max:
+      name: Diagnose luchttemperatuur max
+    diag_air_temperature_min:
+      name: Diagnose luchttemperatuur min
+    diag_evaporator_upper_temperature_max:
+      name: Diagnose verdamper boven max
+    diag_evaporator_upper_temperature_min:
+      name: Diagnose verdamper boven min
+    diag_evaporator_lower_temperature_max:
+      name: Diagnose verdamper onder max
+    diag_evaporator_lower_temperature_min:
+      name: Diagnose verdamper onder min
+    diag_compressor_temperature_max:
+      name: Diagnose compressor max
+    diag_compressor_temperature_min:
+      name: Diagnose compressor min
+    diag_water_temperature_max:
+      name: Diagnose watertemperatuur max
+    diag_water_temperature_min:
+      name: Diagnose watertemperatuur min
+
+binary_sensor:
+  - platform: aquamqtt
+    pv:
+      name: PV
+    solar:
+      name: Solar
+    heating_element_enabled:
+      name: Verwarmingselement toegestaan
+    pv_input_activated:
+      name: PV-ingang geactiveerd
+
+text_sensor:
+  - platform: aquamqtt
+    timer_window_a:
+      name: Tijdvenster A
+    timer_window_b:
+      name: Tijdvenster B
+    installation_config:
+      name: Installatie
+    fan_exhaust_config:
+      name: Afzuigventilator
+
+select:
+  - platform: aquamqtt
+    installation_config:
+      name: Installatie instellen
+    fan_exhaust_config:
+      name: Afzuigventilator instellen
+
+switch:
+  - platform: aquamqtt
+    heating_element_enabled:
+      name: Verwarmingselement toestaan
+
+button:
+  - platform: template
+    name: Override verwarmingselement loslaten
+    entity_category: config
+    on_press:
+      - lambda: id(aqua).proxy()->set_heating_element_enabled(std::nullopt);
+  - platform: template
+    name: Override installatie loslaten
+    entity_category: config
+    on_press:
+      - lambda: id(aqua).proxy()->set_installation_mode(std::nullopt);
+  - platform: template
+    name: Override afzuigventilator loslaten
+    entity_category: config
+    on_press:
+      - lambda: id(aqua).proxy()->set_fan_exhaust_mode(std::nullopt);
