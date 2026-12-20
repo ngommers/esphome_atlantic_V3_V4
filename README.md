@@ -75,6 +75,17 @@ aquamqtt:
 
 In listener mode only one UART is used, and no frames are sent or modified.
 
+## PV modes: operation mode
+
+While a single PV mode is active (`pv_mode_heat_pump` or `pv_mode_heat_element`), the component sends the operation mode `MAN ECO OFF` to the main controller, like the original AquaMQTT firmware. Some units, for example the Atlantic Explorer V4, do not start heating in that mode (see [AquaMQTT #119](https://github.com/tspopp/AquaMQTT/issues/119)). For those, use `BOOST`:
+
+```yaml
+aquamqtt:
+  pv_operation_mode: BOOST   # default: ECO_OFF
+```
+
+With both PV modes active the component always uses `BOOST`. On Odyssee units the heat-pump-only PV mode keeps using `MAN ECO ON`, because that protocol has no other way to forbid the heating element.
+
 ## DS18B20 temperature sensor (optional)
 
 The AquaMQTT V2.0 board (Atom S3 Lite) has a 3-pin connector for a DS18B20 temperature sensor, marked `ds18b20` on the board. Its pins are `GND`, `S` (data, connected to GPIO38) and `3V3`.

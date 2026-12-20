@@ -38,6 +38,10 @@ class StateProxy {
   void set_max_water_temperature(float t) { this->max_water_temp_ = t; }
   void set_absence_water_temperature(float t) { this->absence_water_temp_ = t; }
   void set_override_time(bool b) { this->override_time_ = b; }
+  /// Operation mode sent to the main controller while a single PV mode (heat pump only / heat element only)
+  /// is active. Default MAN ECO OFF (original AquaMQTT behaviour); some units only start heating with BOOST.
+  void set_pv_operation_mode(msg::HMIOperationMode m) { this->pv_operation_mode_ = m; }
+  msg::HMIOperationMode get_pv_operation_mode() const { return this->pv_operation_mode_; }
   float get_max_water_temperature() const { return this->max_water_temp_; }
   float get_absence_water_temperature() const { return this->absence_water_temp_; }
   bool is_mitm() const { return this->mitm_; }
@@ -84,6 +88,7 @@ class StateProxy {
   float max_water_temp_{62.0f};
   float absence_water_temp_{20.0f};
   bool override_time_{true};
+  msg::HMIOperationMode pv_operation_mode_{msg::HMIOperationMode::OM_ECO_INACTIVE};
 
   bool time_set_{false};
   uint8_t t_sec_{0}, t_min_{0}, t_hour_{0}, t_day_{0}, t_month_{0};

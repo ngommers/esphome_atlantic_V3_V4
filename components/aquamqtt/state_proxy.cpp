@@ -47,7 +47,7 @@ void StateProxy::apply_hmi_overrides_(uint8_t *buffer, msg::ProtocolVersion vers
         // together with the maximum target temperature.
         message->setAttr(msg::HMI_ATTR_U8::OPERATION_MODE, msg::HMIOperationMode::OM_ECO_ACTIVE);
       } else {
-        message->setAttr(msg::HMI_ATTR_U8::OPERATION_MODE, msg::HMIOperationMode::OM_ECO_INACTIVE);
+        message->setAttr(msg::HMI_ATTR_U8::OPERATION_MODE, this->pv_operation_mode_);
       }
       message->setAttr(msg::HMI_ATTR_FLOAT::WATER_TARGET_TEMPERATURE, this->max_water_temp_);
       message->setAttr(msg::HMI_ATTR_BOOL::EMERGENCY_MODE_ENABLED, false);
@@ -56,7 +56,7 @@ void StateProxy::apply_hmi_overrides_(uint8_t *buffer, msg::ProtocolVersion vers
     case AM_MODE_PV_HE_ONLY:
       message->setAttr(msg::HMI_ATTR_U8::STATE_INSTALLATION_MODE, msg::HMIInstallation::INST_HP_ONLY);
       message->setAttr(msg::HMI_ATTR_U8::OPERATION_TYPE, msg::HMIOperationType::OT_ALWAYS_ON);
-      message->setAttr(msg::HMI_ATTR_U8::OPERATION_MODE, msg::HMIOperationMode::OM_ECO_INACTIVE);
+      message->setAttr(msg::HMI_ATTR_U8::OPERATION_MODE, this->pv_operation_mode_);
       message->setAttr(msg::HMI_ATTR_FLOAT::WATER_TARGET_TEMPERATURE, this->max_water_temp_);
       message->setAttr(msg::HMI_ATTR_BOOL::EMERGENCY_MODE_ENABLED, true);
       message->setAttr(msg::HMI_ATTR_BOOL::HEATING_ELEMENT_ALLOWED, true);

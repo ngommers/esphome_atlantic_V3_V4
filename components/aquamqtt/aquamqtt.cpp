@@ -41,6 +41,8 @@ void AquaMQTTComponent::dump_config() {
   ESP_LOGCONFIG(TAG, "  Max water temperature: %.1f °C", this->proxy_.get_max_water_temperature());
   ESP_LOGCONFIG(TAG, "  Absence water temperature: %.1f °C", this->proxy_.get_absence_water_temperature());
   ESP_LOGCONFIG(TAG, "  Override HMI time/date: %s", YESNO(this->proxy_.is_override_time()));
+  if (this->is_mitm())
+    ESP_LOGCONFIG(TAG, "  PV operation mode: %s", msg::operationModeStr(this->proxy_.get_pv_operation_mode()));
   if (this->is_mitm()) {
     LOG_PIN("  HMI TX enable pin: ", this->hmi_tx_enable_);
     LOG_PIN("  Main TX enable pin: ", this->main_tx_enable_);

@@ -35,6 +35,13 @@ CONF_MAX_WATER_TEMPERATURE = "max_water_temperature"
 CONF_ABSENCE_WATER_TEMPERATURE = "absence_water_temperature"
 CONF_OVERRIDE_TIME = "override_time"
 CONF_TASK_PRIORITY = "task_priority"
+CONF_PV_OPERATION_MODE = "pv_operation_mode"
+
+# operation mode used while a single PV mode (heat pump only / heat element only) is active
+PV_OPERATION_MODES = {
+    "ECO_OFF": "OM_ECO_INACTIVE",
+    "BOOST": "OM_BOOST",
+}
 
 MODE_LISTENER = "LISTENER"
 MODE_MITM = "MITM"
@@ -94,6 +101,9 @@ CONFIG_SCHEMA = cv.All(
                 min=5, max=60
             ),
             cv.Optional(CONF_TASK_PRIORITY, default=4): cv.int_range(min=1, max=20),
+            cv.Optional(CONF_PV_OPERATION_MODE, default="ECO_OFF"): cv.one_of(
+                *PV_OPERATION_MODES, upper=True
+            ),
         }
     ).extend(cv.polling_component_schema("5s")),
     # host is supported for testing against a pseudo terminal
@@ -173,3 +183,11 @@ async def to_code(config):
     cg.add(var.set_max_water_temperature(config[CONF_MAX_WATER_TEMPERATURE]))
     cg.add(var.set_absence_water_temperature(config[CONF_ABSENCE_WATER_TEMPERATURE]))
     cg.add(var.set_task_priority(config[CONF_TASK_PRIORITY]))
+    cg.add(
+        var.set_pv_operation_mode(
+            cg.RawExpression(
+                "::atlantic::message::HMIOperationMode::"
+                + PV_OPERATION_MODES[config[CONF_PV_OPERATION_MODE]]
+            )
+        )
+    )

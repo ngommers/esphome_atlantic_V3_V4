@@ -158,6 +158,7 @@ class AquaMQTTComponent : public PollingComponent {
   void set_max_water_temperature(float t) { this->proxy_.set_max_water_temperature(t); }
   void set_absence_water_temperature(float t) { this->proxy_.set_absence_water_temperature(t); }
   void set_override_time(bool b) { this->proxy_.set_override_time(b); }
+  void set_pv_operation_mode(msg::HMIOperationMode m) { this->proxy_.set_pv_operation_mode(m); }
   void set_task_priority(uint8_t p) { this->task_priority_ = p; }
 #ifdef USE_TIME
   void set_time(time::RealTimeClock *t) { this->time_ = t; }
